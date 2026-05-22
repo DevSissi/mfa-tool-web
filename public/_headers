@@ -1,0 +1,5 @@
+# Cloudflare Pages 自定义响应头。
+# Vite 的 /assets/* 产物文件名包含内容哈希，可以长期缓存；
+# 入口 HTML 保持 Cloudflare Pages 默认的重新校验策略，避免发布后卡在旧入口文件。
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
