@@ -14,6 +14,7 @@ import { CardPreview } from '../features/cards'
 import type { CardRecord, StorageError } from '../lib/storage'
 import type { CardRepository } from '../lib/storage/repository'
 import type { TotpTimeWindow } from '../lib/totp'
+import type { AppViewMode } from './app-view-mode'
 import type { WorkspaceFocusField } from './app-workspace-contract'
 
 interface AppCardListSectionProps {
@@ -21,6 +22,7 @@ interface AppCardListSectionProps {
   error: StorageError | null
   cards: CardRecord[]
   orderedCards: CardRecord[]
+  viewMode: AppViewMode
   showSecrets: boolean
   repository: CardRepository
   timeWindow: TotpTimeWindow
@@ -36,9 +38,23 @@ interface AppCardListSectionProps {
 interface ActivePointerDrag {
   cardId: string
   pointerId: number
+  pointerOffsetX: number
   pointerOffsetY: number
   overlayX: number
   overlayY: number
+  width: number
+  height: number
+}
+
+interface LayoutPosition {
+  left: number
+  top: number
+}
+
+interface GridLayoutItem {
+  orderIndex: number
+  left: number
+  top: number
   width: number
   height: number
 }
@@ -112,12 +128,115 @@ function getLayoutViewportTop(element: HTMLElement): number {
   return offsetParent.getBoundingClientRect().top + element.offsetTop
 }
 
+function getLayoutViewportLeft(element: HTMLElement): number {
+  const offsetParent = element.offsetParent instanceof HTMLElement ? element.offsetParent : element.parentElement
+
+  if (!(offsetParent instanceof HTMLElement)) {
+    return element.getBoundingClientRect().left
+  }
+
+  return offsetParent.getBoundingClientRect().left + element.offsetLeft
+}
+
 function getLayoutHeight(element: HTMLElement): number {
   return element.offsetHeight || element.getBoundingClientRect().height
 }
 
+function getLayoutWidth(element: HTMLElement): number {
+  return element.offsetWidth || element.getBoundingClientRect().width
+}
+
 function getLayoutViewportMidpointY(element: HTMLElement): number {
   return getLayoutViewportTop(element) + getLayoutHeight(element) / 2
+}
+
+function resolveGridInsertIndex(
+  pointerCenterX: number,
+  pointerCenterY: number,
+  currentDraggedCardId: string,
+  orderedCards: CardRecord[],
+  itemRefs: Map<string, HTMLDivElement>,
+): number {
+  const draggedOrderIndex = orderedCards.findIndex((card) => card.id === currentDraggedCardId)
+  const remainingCardCount = Math.max(orderedCards.length - 1, 0)
+
+  if (draggedOrderIndex === -1) {
+    return 0
+  }
+
+  const resolveRemainingInsertIndex = (fullBoundaryIndex: number): number => {
+    const clampedBoundaryIndex = Math.max(0, Math.min(fullBoundaryIndex, orderedCards.length))
+    const remainingIndex = clampedBoundaryIndex > draggedOrderIndex ? clampedBoundaryIndex - 1 : clampedBoundaryIndex
+
+    return Math.max(0, Math.min(remainingIndex, remainingCardCount))
+  }
+
+  const layoutItems = orderedCards.flatMap<GridLayoutItem>((card, orderIndex) => {
+    const item = itemRefs.get(card.id)
+
+    if (!item) {
+      return []
+    }
+
+    return [
+      {
+        orderIndex,
+        left: getLayoutViewportLeft(item),
+        top: getLayoutViewportTop(item),
+        width: getLayoutWidth(item),
+        height: getLayoutHeight(item),
+      },
+    ]
+  })
+
+  if (layoutItems.length === 0) {
+    return Math.min(draggedOrderIndex, remainingCardCount)
+  }
+
+  const rows: Array<{ top: number; centerY: number; items: GridLayoutItem[] }> = []
+
+  layoutItems
+    .toSorted((left, right) => left.top - right.top || left.left - right.left)
+    .forEach((item) => {
+      const currentRow = rows.at(-1)
+
+      if (!currentRow || Math.abs(currentRow.top - item.top) >= 1) {
+        rows.push({
+          top: item.top,
+          centerY: item.top + item.height / 2,
+          items: [item],
+        })
+        return
+      }
+
+      currentRow.items.push(item)
+      currentRow.centerY =
+        currentRow.items.reduce((sum, rowItem) => sum + rowItem.top + rowItem.height / 2, 0) /
+        currentRow.items.length
+    })
+
+  let targetRow = rows[rows.length - 1]
+
+  for (let index = 0; index < rows.length - 1; index += 1) {
+    const row = rows[index]
+    const nextRow = rows[index + 1]
+    const boundaryY = (row.centerY + nextRow.centerY) / 2
+
+    if (pointerCenterY < boundaryY) {
+      targetRow = row
+      break
+    }
+  }
+
+  for (const item of targetRow.items) {
+    if (pointerCenterX < item.left + item.width / 2) {
+      return resolveRemainingInsertIndex(item.orderIndex)
+    }
+  }
+
+  const lastItem = targetRow.items[targetRow.items.length - 1]
+
+  return resolveRemainingInsertIndex(lastItem.orderIndex + 1)
 }
 
 export function AppCardListSection({
@@ -125,6 +244,7 @@ export function AppCardListSection({
   error,
   cards,
   orderedCards,
+  viewMode,
   showSecrets,
   repository,
   timeWindow,
@@ -158,11 +278,14 @@ export function AppCardListSection({
   const itemRefs = useRef(new Map<string, HTMLDivElement>())
   const dragHandleRefs = useRef(new Map<string, HTMLButtonElement>())
   const flipAnimationsRef = useRef(new Map<string, Animation>())
-  const previousTopByIdRef = useRef<Map<string, number>>(new Map())
+  const previousPositionByIdRef = useRef<Map<string, LayoutPosition>>(new Map())
+  const previousViewModeRef = useRef(viewMode)
   const activeDragRef = useRef<ActivePointerDrag | null>(null)
   const keyboardDragCardIdRef = useRef<string | null>(null)
   const pointerPreviewIndexRef = useRef<number | null>(null)
-  const resolveInsertIndexRef = useRef<(pointerCenterY: number, currentDraggedCardId: string) => number>(() => 0)
+  const resolveInsertIndexRef = useRef<
+    (pointerCenterX: number, pointerCenterY: number, currentDraggedCardId: string) => number
+  >(() => 0)
   const finishDragRef = useRef<(shouldCommit: boolean) => void>(() => {})
   const [activeDrag, setActiveDrag] = useState<ActivePointerDrag | null>(null)
   const [keyboardDragCardId, setKeyboardDragCardId] = useState<string | null>(null)
@@ -200,7 +323,21 @@ export function AppCardListSection({
   }
 
   useEffect(() => {
-    resolveInsertIndexRef.current = (pointerCenterY: number, currentDraggedCardId: string) => {
+    resolveInsertIndexRef.current = (
+      pointerCenterX: number,
+      pointerCenterY: number,
+      currentDraggedCardId: string,
+    ) => {
+      if (viewMode === 'grid') {
+        return resolveGridInsertIndex(
+          pointerCenterX,
+          pointerCenterY,
+          currentDraggedCardId,
+          orderedCards,
+          itemRefs.current,
+        )
+      }
+
       const remainingCards = orderedCards.filter((card) => card.id !== currentDraggedCardId)
 
       for (const [index, card] of remainingCards.entries()) {
@@ -219,7 +356,7 @@ export function AppCardListSection({
 
       return remainingCards.length
     }
-  }, [orderedCards])
+  }, [orderedCards, viewMode])
 
   const cleanupDragHandleCapture = (drag: ActivePointerDrag | null) => {
     if (!drag) {
@@ -285,41 +422,53 @@ export function AppCardListSection({
       flipAnimationsRef.current.clear()
     }
 
-    const nextTopById = new Map<string, number>()
+    if (previousViewModeRef.current !== viewMode) {
+      previousPositionByIdRef.current = new Map()
+      previousViewModeRef.current = viewMode
+    }
+
+    const nextPositionById = new Map<string, LayoutPosition>()
 
     orderedCards.forEach((card) => {
       const item = itemRefs.current.get(card.id)
 
       if (item) {
-        nextTopById.set(card.id, getLayoutViewportTop(item))
+        nextPositionById.set(card.id, {
+          left: item.offsetLeft,
+          top: item.offsetTop,
+        })
       }
     })
 
-    const previousTopById = previousTopByIdRef.current
+    const previousPositionById = previousPositionByIdRef.current
 
-    if (previousTopById.size > 0) {
-      nextTopById.forEach((nextTop, cardId) => {
+    if (previousPositionById.size > 0) {
+      nextPositionById.forEach((nextPosition, cardId) => {
         if (cardId === draggedCardId) {
           return
         }
 
-        const previousTop = previousTopById.get(cardId)
+        const previousPosition = previousPositionById.get(cardId)
         const item = itemRefs.current.get(cardId)
 
-        if (previousTop === undefined || !item) {
+        if (!previousPosition || !item) {
           return
         }
 
-        const deltaY = previousTop - nextTop
+        const deltaX = previousPosition.left - nextPosition.left
+        const deltaY = previousPosition.top - nextPosition.top
 
-        if (Math.abs(deltaY) < 1 || typeof item.animate !== 'function') {
+        if ((Math.abs(deltaX) < 1 && Math.abs(deltaY) < 1) || typeof item.animate !== 'function') {
           return
         }
 
-        const animation = item.animate([{ transform: `translateY(${deltaY}px)` }, { transform: 'translateY(0)' }], {
-          duration: 200,
-          easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
-        })
+        const animation = item.animate(
+          [{ transform: `translate(${deltaX}px, ${deltaY}px)` }, { transform: 'translate(0, 0)' }],
+          {
+            duration: 200,
+            easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+          },
+        )
 
         flipAnimationsRef.current.set(cardId, animation)
 
@@ -337,8 +486,8 @@ export function AppCardListSection({
       })
     }
 
-    previousTopByIdRef.current = nextTopById
-  }, [draggedCardId, orderedCards])
+    previousPositionByIdRef.current = nextPositionById
+  }, [draggedCardId, orderedCards, viewMode])
 
   useEffect(() => {
     const flipAnimations = flipAnimationsRef.current
@@ -357,23 +506,26 @@ export function AppCardListSection({
       return
     }
 
-    const updateDragPosition = (clientY: number) => {
+    const updateDragPosition = (clientX: number, clientY: number) => {
       const currentDrag = activeDragRef.current
 
       if (!currentDrag) {
         return
       }
 
+      const overlayX = viewMode === 'grid' ? clientX - currentDrag.pointerOffsetX : currentDrag.overlayX
+      const overlayY = clientY - currentDrag.pointerOffsetY
       const nextDrag = {
         ...currentDrag,
-        overlayX: currentDrag.overlayX,
-        overlayY: clientY - currentDrag.pointerOffsetY,
+        overlayX,
+        overlayY,
       }
 
       syncActiveDrag(nextDrag)
 
-      const pointerCenterY = clientY - currentDrag.pointerOffsetY + currentDrag.height / 2
-      const nextPreviewIndex = resolveInsertIndexRef.current(pointerCenterY, currentDrag.cardId)
+      const pointerCenterX = overlayX + currentDrag.width / 2
+      const pointerCenterY = overlayY + currentDrag.height / 2
+      const nextPreviewIndex = resolveInsertIndexRef.current(pointerCenterX, pointerCenterY, currentDrag.cardId)
 
       if (pointerPreviewIndexRef.current === nextPreviewIndex) {
         return
@@ -391,7 +543,7 @@ export function AppCardListSection({
       }
 
       event.preventDefault()
-      updateDragPosition(event.clientY)
+      updateDragPosition(event.clientX, event.clientY)
     }
 
     const handlePointerUp = (event: PointerEvent) => {
@@ -445,7 +597,7 @@ export function AppCardListSection({
       window.removeEventListener('blur', handleWindowBlur)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [draggedCardId, onPreviewReorder])
+  }, [draggedCardId, onPreviewReorder, viewMode])
 
   const handleDragHandlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>, cardId: string) => {
     if (event.button !== 0 || activeDragRef.current || keyboardDragCardIdRef.current) {
@@ -462,6 +614,7 @@ export function AppCardListSection({
     const nextDrag: ActivePointerDrag = {
       cardId,
       pointerId: event.pointerId,
+      pointerOffsetX: event.clientX - rect.left,
       pointerOffsetY: event.clientY - rect.top,
       overlayX: rect.left,
       overlayY: rect.top,
@@ -539,6 +692,7 @@ export function AppCardListSection({
             aria-hidden="true"
             className="card-list__drag-overlay"
             style={{
+              height: `${activeDrag.height}px`,
               left: `${activeDrag.overlayX}px`,
               top: `${activeDrag.overlayY}px`,
               width: `${activeDrag.width}px`,
@@ -548,6 +702,7 @@ export function AppCardListSection({
               <CardPreview
                 card={draggedCard}
                 frameAccent={frameAccentByCardId.get(draggedCard.id)}
+                layout={viewMode}
                 repository={repository}
                 timeWindow={timeWindow}
                 isDragging
@@ -565,6 +720,7 @@ export function AppCardListSection({
         className="card-list"
         data-drag-active={draggedCardId ? 'true' : 'false'}
         data-testid="card-list"
+        data-view-mode={viewMode}
       >
         <span className="sr-only" aria-live="polite">
           {keyboardDragStatus}
@@ -580,11 +736,13 @@ export function AppCardListSection({
           </div>
         ) : (
           <>
-            <div className="card-list__table-head" data-testid="card-table-head" aria-hidden="true">
-              <span>备注 / 密钥</span>
-              <span>验证码</span>
-              <span>操作</span>
-            </div>
+            {viewMode === 'list' ? (
+              <div className="card-list__table-head" data-testid="card-table-head" aria-hidden="true">
+                <span>备注 / 密钥</span>
+                <span>验证码</span>
+                <span>操作</span>
+              </div>
+            ) : null}
 
             {orderedCards.map((card) => {
               const isPlaceholder = activeDrag?.cardId === card.id
@@ -612,20 +770,25 @@ export function AppCardListSection({
                       card={card}
                       showSecret={showSecrets}
                       frameAccent={frameAccentByCardId.get(card.id)}
+                      layout={viewMode}
                       repository={repository}
                       timeWindow={timeWindow}
                       pauseProgressAnimation={draggedCardId !== null}
                       onDragHandlePointerDown={(event) => {
                         handleDragHandlePointerDown(event, card.id)
                       }}
-                      onDragHandleKeyDown={(event) => {
-                        handleDragHandleKeyDown(event, card.id)
-                      }}
+                      onDragHandleKeyDown={
+                        viewMode === 'list'
+                          ? (event) => {
+                              handleDragHandleKeyDown(event, card.id)
+                            }
+                          : undefined
+                      }
                       onDragHandleLostPointerCapture={handleDragHandleLostPointerCapture}
                       dragHandleRef={(node) => {
                         setDragHandleRef(card.id, node)
                       }}
-                      isKeyboardDragging={keyboardDragCardId === card.id}
+                      isKeyboardDragging={viewMode === 'list' && keyboardDragCardId === card.id}
                       onEditNote={() => {
                         onOpenEditWorkspace(card, 'note')
                       }}

@@ -18,6 +18,7 @@ import { getCardNoteLabel, maskSecret } from './display'
 export interface OtpCardProps {
   card: CardRecord
   timeWindow: TotpTimeWindow
+  layout?: 'list' | 'grid'
   showSecret?: boolean
   frameAccent?: string
   repository?: CardRepository
@@ -39,6 +40,7 @@ const OTP_CODE_PLACEHOLDER = '------'
 export function OtpCard({
   card,
   timeWindow,
+  layout = 'list',
   showSecret = false,
   frameAccent,
   repository = appCardRepository,
@@ -55,6 +57,7 @@ export function OtpCard({
   pauseProgressAnimation = false,
 }: OtpCardProps) {
   void repository
+  const isGridLayout = layout === 'grid'
   const [otpCode, setOtpCode] = useState(OTP_CODE_PLACEHOLDER)
   const [copyState, setCopyState] = useState<{ status: 'idle' | 'success' | 'error'; value: string | null }>({
     status: 'idle',
@@ -159,6 +162,7 @@ export function OtpCard({
       className="otp-card"
       data-color={card.color}
       data-dragging={isDragging ? 'true' : 'false'}
+      data-layout={layout}
       data-testid={`card-${card.id}`}
       style={progressStyle}
     >
@@ -169,12 +173,18 @@ export function OtpCard({
             <h3 title={noteLabel}>{noteLabel}</h3>
           </section>
 
-          <section className="otp-card__cell otp-card__cell--secret" aria-label="密钥">
-            <span className="otp-card__meta-label">密钥</span>
-            <p className="otp-card__secret" data-testid="otp-secret" title={showSecret ? card.rawSecret : undefined}>
-              {secretValue}
-            </p>
-          </section>
+          {!isGridLayout ? (
+            <section className="otp-card__cell otp-card__cell--secret" aria-label="密钥">
+              <span className="otp-card__meta-label">密钥</span>
+              <p
+                className="otp-card__secret"
+                data-testid="otp-secret"
+                title={showSecret ? card.rawSecret : undefined}
+              >
+                {secretValue}
+              </p>
+            </section>
+          ) : null}
         </div>
 
         <section className="otp-card__cell otp-card__cell--code" aria-label="当前验证码">
@@ -191,6 +201,7 @@ export function OtpCard({
             ref={dragHandleRef}
             aria-label={`拖动排序：${noteLabel}`}
             aria-pressed={isKeyboardDragging}
+            tabIndex={isGridLayout ? -1 : undefined}
             title={`拖动排序：${noteLabel}`}
             type="button"
             onPointerDown={onDragHandlePointerDown}
@@ -207,35 +218,37 @@ export function OtpCard({
           </button>
 
           <button
-            className="otp-card__action-button"
+            className={`otp-card__action-button${isGridLayout ? ' otp-card__action-button--icon-only' : ''}`}
             data-testid="edit-note-button"
             type="button"
             aria-label={`修改备注：${noteLabel}`}
             title="修改备注"
             onClick={onEditNote}
           >
-            <span className="otp-card__action-label">备注</span>
+            {!isGridLayout ? <span className="otp-card__action-label">备注</span> : null}
             <span className="otp-card__action-icon" aria-hidden="true">
               <PenLine size={15} strokeWidth={2} />
             </span>
           </button>
 
           <button
-            className="otp-card__action-button"
+            className={`otp-card__action-button${isGridLayout ? ' otp-card__action-button--icon-only' : ''}`}
             data-testid="edit-secret-button"
             type="button"
             aria-label={`修改密钥：${noteLabel}`}
             title="修改密钥"
             onClick={onEditSecret}
           >
-            <span className="otp-card__action-label">密钥</span>
+            {!isGridLayout ? <span className="otp-card__action-label">密钥</span> : null}
             <span className="otp-card__action-icon" aria-hidden="true">
               <KeyRound size={15} strokeWidth={2} />
             </span>
           </button>
 
           <button
-            className="otp-card__action-button otp-card__action-button--copy"
+            className={`otp-card__action-button otp-card__action-button--copy${
+              isGridLayout ? ' otp-card__action-button--icon-only' : ''
+            }`}
             data-testid="copy-code-button"
             disabled={otpCode === OTP_CODE_PLACEHOLDER}
             type="button"
@@ -245,7 +258,7 @@ export function OtpCard({
               void handleCopy()
             }}
           >
-            <span className="otp-card__action-label">{copyButtonLabel}</span>
+            {!isGridLayout ? <span className="otp-card__action-label">{copyButtonLabel}</span> : null}
             <span className="otp-card__action-icon" aria-hidden="true">
               <Copy size={15} strokeWidth={2} />
             </span>

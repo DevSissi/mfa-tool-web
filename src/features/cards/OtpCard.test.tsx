@@ -128,6 +128,33 @@ describe('OtpCard', () => {
     expect(screen.getByTestId('delete-card-button')).toBeInTheDocument()
     expect(screen.queryByTestId('otp-countdown')).not.toBeInTheDocument()
   })
+
+  it('网格卡面只保留备注、验证码、计时条与图标操作', () => {
+    render(
+      <OtpCard
+        card={createCard()}
+        layout="grid"
+        showSecret
+        timeWindow={getTotpTimeWindow(Date.parse('2026-04-12T12:00:19.000Z'))}
+      />,
+    )
+
+    const card = screen.getByTestId('card-card-github')
+    const editNoteButton = screen.getByTestId('edit-note-button')
+
+    expect(card).toHaveAttribute('data-layout', 'grid')
+    expect(screen.getByLabelText('备注')).toBeInTheDocument()
+    expect(screen.getByLabelText('当前验证码')).toBeInTheDocument()
+    expect(screen.queryByLabelText('密钥')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('otp-secret')).not.toBeInTheDocument()
+    expect(screen.getByTestId('otp-progress')).toBeInTheDocument()
+    expect(screen.getByTestId('drag-handle')).toHaveAttribute('tabindex', '-1')
+    expect(editNoteButton).toHaveClass('otp-card__action-button--icon-only')
+    expect(editNoteButton.querySelector('.otp-card__action-label')).toBeNull()
+    expect(screen.getByTestId('edit-secret-button')).toHaveAccessibleName('修改密钥：GitHub')
+    expect(screen.getByTestId('copy-code-button')).toHaveAccessibleName('复制验证码：GitHub')
+    expect(screen.getByTestId('delete-card-button')).toHaveAccessibleName('删除卡片：GitHub')
+  })
 })
 
 function createCard(overrides: Partial<CardRecord> = {}): CardRecord {

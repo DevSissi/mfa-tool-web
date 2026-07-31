@@ -1,14 +1,15 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Eye, EyeOff, FileDown, FileUp, Plus } from 'lucide-react'
+import { Eye, EyeOff, FileDown, FileUp, LayoutGrid, List, Plus } from 'lucide-react'
 
 import { appCardRepository } from '../features/cards'
-import type { CardRecord } from '../lib/storage'
+import type { CardRecord, StorageLike } from '../lib/storage'
 import { ConfirmationDialog, ImportExportPanel } from '../features/import-export'
 import type { CardRepository } from '../lib/storage/repository'
 import { getTotpTimeWindow } from '../lib/totp'
 import { AppCardListSection } from './AppCardListSection'
 import { AppWorkspace } from './AppWorkspace'
 import { moveCardToIndex, sortCardsByIds } from './app-card-order'
+import { readAppViewMode, writeAppViewMode } from './app-view-mode'
 import type { WorkspaceFocusField, WorkspaceState } from './app-workspace-contract'
 import { appCardCollectionStore, type CardCollectionStore, useCardCollection } from './card-store'
 import { appTimeStore, type TimeStore, useTimeSnapshot } from './time-store'
@@ -18,12 +19,14 @@ interface AppProps {
   cardStore?: CardCollectionStore
   timeStore?: TimeStore
   cardRepository?: CardRepository
+  viewModeStorage?: StorageLike
 }
 
 function App({
   cardStore = appCardCollectionStore,
   timeStore = appTimeStore,
   cardRepository = appCardRepository,
+  viewModeStorage,
 }: AppProps) {
   const collection = useCardCollection(cardStore)
   const now = useTimeSnapshot(timeStore)
@@ -34,12 +37,16 @@ function App({
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null)
   const [previewOrderIds, setPreviewOrderIds] = useState<string[] | null>(null)
   const [showSecrets, setShowSecrets] = useState(false)
+  const [viewMode, setViewMode] = useState(() => readAppViewMode(viewModeStorage))
   const orderedCards = useMemo(
     () => sortCardsByIds(collection.cards, previewOrderIds),
     [collection.cards, previewOrderIds],
   )
   const toggleSecretsLabel = showSecrets ? '隐藏密钥' : '显示密钥'
   const ToggleSecretsIcon = showSecrets ? EyeOff : Eye
+  const nextViewMode = viewMode === 'list' ? 'grid' : 'list'
+  const toggleViewModeLabel = nextViewMode === 'grid' ? '切换到网格视图' : '切换到列表视图'
+  const ToggleViewModeIcon = nextViewMode === 'grid' ? LayoutGrid : List
 
   const closeWorkspace = useCallback(() => {
     setWorkspaceState(null)
@@ -147,23 +154,41 @@ function App({
         <div className="app-toolbar">
           <div className="app-toolbar__actions">
             <button
-              aria-pressed={showSecrets}
-              className="app-toolbar__toggle-secrets"
-              data-testid="toggle-secret-visibility-button"
+              aria-label={toggleViewModeLabel}
+              className="app-toolbar__view-toggle"
+              data-testid="toggle-card-view-button"
+              data-view-mode={viewMode}
+              disabled={draggedCardId !== null}
+              title={toggleViewModeLabel}
               type="button"
               onClick={() => {
-                setShowSecrets((current) => !current)
+                setViewMode(nextViewMode)
+                writeAppViewMode(nextViewMode, viewModeStorage)
               }}
             >
-              <span className="app-toolbar__button-circle" aria-hidden="true" />
-              <span className="app-toolbar__button-icon app-toolbar__button-icon--lead" aria-hidden="true">
-                <ToggleSecretsIcon size={16} strokeWidth={2.2} />
-              </span>
-              <span className="app-toolbar__button-label">{toggleSecretsLabel}</span>
-              <span className="app-toolbar__button-icon app-toolbar__button-icon--trail" aria-hidden="true">
-                <ToggleSecretsIcon size={16} strokeWidth={2.2} />
-              </span>
+              <ToggleViewModeIcon aria-hidden="true" size={18} strokeWidth={2.2} />
             </button>
+
+            {viewMode === 'list' ? (
+              <button
+                aria-pressed={showSecrets}
+                className="app-toolbar__toggle-secrets"
+                data-testid="toggle-secret-visibility-button"
+                type="button"
+                onClick={() => {
+                  setShowSecrets((current) => !current)
+                }}
+              >
+                <span className="app-toolbar__button-circle" aria-hidden="true" />
+                <span className="app-toolbar__button-icon app-toolbar__button-icon--lead" aria-hidden="true">
+                  <ToggleSecretsIcon size={16} strokeWidth={2.2} />
+                </span>
+                <span className="app-toolbar__button-label">{toggleSecretsLabel}</span>
+                <span className="app-toolbar__button-icon app-toolbar__button-icon--trail" aria-hidden="true">
+                  <ToggleSecretsIcon size={16} strokeWidth={2.2} />
+                </span>
+              </button>
+            ) : null}
 
             <div className="app-toolbar__io">
               <ImportExportPanel
@@ -203,6 +228,7 @@ function App({
           error={collection.error}
           cards={collection.cards}
           orderedCards={orderedCards}
+          viewMode={viewMode}
           showSecrets={showSecrets}
           repository={cardRepository}
           timeWindow={timeWindow}

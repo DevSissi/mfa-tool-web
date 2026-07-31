@@ -4,6 +4,7 @@ import { maskSecret } from '../features/cards'
 import { createCardRepository, type CardRecord, type StorageError, type StorageLike } from '../lib/storage'
 import { generateTotpCode, getTotpTimeWindow } from '../lib/totp'
 import App from './App'
+import { APP_VIEW_MODE_STORAGE_KEY } from './app-view-mode'
 import { createCardCollectionStore, type CardCollectionSnapshot, type CardCollectionStore } from './card-store'
 import type { TimeStore } from './time-store'
 
@@ -723,6 +724,171 @@ describe('App', () => {
     expect(within(tableHead).getByText('验证码')).toBeInTheDocument()
     expect(within(tableHead).getByText('操作')).toBeInTheDocument()
   })
+
+  it('切换到紧凑网格后会隐藏密钥并独立持久化显示模式', async () => {
+    const viewModeStorage = createMemoryStorage()
+    const card = createTestCard('card-github', 'GitHub', 'blue')
+    const cardStore = createMockCardStore(createSnapshot([card]))
+    const timeStore = createMockTimeStore()
+    const view = render(
+      <App cardStore={cardStore} timeStore={timeStore} viewModeStorage={viewModeStorage} />,
+    )
+
+    const toggleViewButton = screen.getByTestId('toggle-card-view-button')
+
+    expect(screen.getByTestId('card-list')).toHaveAttribute('data-view-mode', 'list')
+    expect(screen.getByTestId('card-table-head')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('toggle-secret-visibility-button'))
+    expect(screen.getByTestId('otp-secret')).toHaveTextContent(card.rawSecret)
+
+    fireEvent.click(toggleViewButton)
+
+    const gridCard = screen.getByTestId('card-card-github')
+
+    expect(screen.getByTestId('card-list')).toHaveAttribute('data-view-mode', 'grid')
+    expect(toggleViewButton).toHaveAccessibleName('切换到列表视图')
+    expect(screen.queryByTestId('card-table-head')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('toggle-secret-visibility-button')).not.toBeInTheDocument()
+    expect(within(gridCard).queryByTestId('otp-secret')).not.toBeInTheDocument()
+    expect(within(gridCard).getByTestId('drag-handle')).toHaveAttribute('tabindex', '-1')
+    expect(within(gridCard).getByTestId('edit-note-button')).toHaveClass('otp-card__action-button--icon-only')
+    expect(viewModeStorage.getItem(APP_VIEW_MODE_STORAGE_KEY)).toBe('grid')
+
+    fireEvent.click(toggleViewButton)
+
+    expect(screen.getByTestId('toggle-secret-visibility-button')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('otp-secret')).toHaveTextContent(card.rawSecret)
+
+    fireEvent.click(screen.getByTestId('toggle-card-view-button'))
+
+    view.unmount()
+
+    render(<App cardStore={cardStore} timeStore={timeStore} viewModeStorage={viewModeStorage} />)
+
+    expect(screen.getByTestId('card-list')).toHaveAttribute('data-view-mode', 'grid')
+
+    fireEvent.click(screen.getByTestId('toggle-card-view-button'))
+
+    expect(screen.getByTestId('card-list')).toHaveAttribute('data-view-mode', 'list')
+    expect(screen.getByTestId('toggle-secret-visibility-button')).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByTestId('otp-secret')).toHaveTextContent(maskSecret(card.rawSecret))
+  })
+
+  it('网格指针拖拽会跨行移动并持久化同一份行优先顺序', async () => {
+    const cardStorage = createMemoryStorage()
+    const repository = createCardRepository({ storage: cardStorage })
+    const cards = [
+      createTestCard('card-alpha', 'Alpha', 'blue'),
+      createTestCard('card-bravo', 'Bravo', 'green'),
+      createTestCard('card-charlie', 'Charlie', 'amber'),
+      createTestCard('card-delta', 'Delta', 'violet'),
+    ]
+
+    cards.forEach((card) => {
+      repository.save(card)
+    })
+
+    const viewModeStorage = createMemoryStorage({ [APP_VIEW_MODE_STORAGE_KEY]: 'grid' })
+    const cardStore = createCardCollectionStore({ repository, targetWindow: undefined })
+    const timeStore = createMockTimeStore()
+    const view = render(
+      <App
+        cardRepository={repository}
+        cardStore={cardStore}
+        timeStore={timeStore}
+        viewModeStorage={viewModeStorage}
+      />,
+    )
+
+    mockCardItemRect('card-card-alpha', { top: 0, left: 0, width: 280, height: 200 })
+    mockCardItemRect('card-card-bravo', { top: 0, left: 300, width: 280, height: 200 })
+    mockCardItemRect('card-card-charlie', { top: 220, left: 0, width: 280, height: 200 })
+    mockCardItemRect('card-card-delta', { top: 220, left: 300, width: 280, height: 200 })
+
+    fireEvent.pointerDown(within(screen.getByTestId('card-card-alpha')).getByTestId('drag-handle'), {
+      button: 0,
+      pointerId: 9,
+      clientX: 60,
+      clientY: 60,
+    })
+    fireEvent.pointerMove(window, {
+      pointerId: 9,
+      clientX: 360,
+      clientY: 280,
+    })
+
+    const overlay = document.querySelector('.card-list__drag-overlay') as HTMLDivElement | null
+
+    expect(overlay?.style.left).toBe('300px')
+    expect(overlay?.style.top).toBe('220px')
+
+    fireEvent.pointerUp(window, { pointerId: 9 })
+
+    await waitFor(() => {
+      expect(readCardOrder()).toEqual(['Bravo', 'Charlie', 'Delta', 'Alpha'])
+    })
+
+    view.unmount()
+
+    render(
+      <App
+        cardRepository={repository}
+        cardStore={createCardCollectionStore({ repository, targetWindow: undefined })}
+        timeStore={timeStore}
+        viewModeStorage={viewModeStorage}
+      />,
+    )
+
+    expect(readCardOrder()).toEqual(['Bravo', 'Charlie', 'Delta', 'Alpha'])
+  })
+
+  it('网格中独占一行的占位卡在原位移动时不会误改顺序', async () => {
+    const cardStorage = createMemoryStorage()
+    const repository = createCardRepository({ storage: cardStorage })
+    const cards = [
+      createTestCard('card-alpha', 'Alpha', 'blue'),
+      createTestCard('card-bravo', 'Bravo', 'green'),
+      createTestCard('card-charlie', 'Charlie', 'amber'),
+    ]
+
+    cards.forEach((card) => {
+      repository.save(card)
+    })
+
+    const cardStore = createCardCollectionStore({ repository, targetWindow: undefined })
+    const view = render(
+      <App
+        cardRepository={repository}
+        cardStore={cardStore}
+        timeStore={createMockTimeStore()}
+        viewModeStorage={createMemoryStorage({ [APP_VIEW_MODE_STORAGE_KEY]: 'grid' })}
+      />,
+    )
+
+    mockCardItemRect('card-card-alpha', { top: 0, left: 0, width: 280, height: 200 })
+    mockCardItemRect('card-card-bravo', { top: 220, left: 0, width: 280, height: 200 })
+    mockCardItemRect('card-card-charlie', { top: 440, left: 0, width: 280, height: 200 })
+
+    fireEvent.pointerDown(within(screen.getByTestId('card-card-alpha')).getByTestId('drag-handle'), {
+      button: 0,
+      pointerId: 12,
+      clientX: 60,
+      clientY: 60,
+    })
+    fireEvent.pointerMove(window, {
+      pointerId: 12,
+      clientX: 60,
+      clientY: 60,
+    })
+    fireEvent.pointerUp(window, { pointerId: 12 })
+
+    await waitFor(() => {
+      expect(readCardOrder()).toEqual(['Alpha', 'Bravo', 'Charlie'])
+    })
+
+    view.unmount()
+  })
 })
 
 async function createExpectedCode(secret: string, now: number): Promise<string> {
@@ -737,6 +903,20 @@ function createSnapshot(cards: CardRecord[] = [], error: StorageError | null = n
   }
 }
 
+function createTestCard(id: string, note: string, color: CardRecord['color']): CardRecord {
+  const normalizedSecret = `JBSWY3DPEHPK3PXP${note.toUpperCase().replace(/[^A-Z2-7]/g, '')}`
+
+  return {
+    id,
+    rawSecret: normalizedSecret,
+    normalizedSecret,
+    note,
+    color,
+    createdAt: '2026-04-12T00:00:00.000Z',
+    updatedAt: '2026-04-12T00:00:00.000Z',
+  }
+}
+
 function readCardOrder(): string[] {
   return screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent ?? '')
 }
@@ -744,7 +924,7 @@ function readCardOrder(): string[] {
 function mockCardItemRect(
   testId: string,
   rect: { top: number; left: number; width: number; height: number },
-  options?: { layoutTop?: number; offsetParentTop?: number },
+  options?: { layoutLeft?: number; layoutTop?: number; offsetParentLeft?: number; offsetParentTop?: number },
 ): void {
   const card = screen.getByTestId(testId)
   const item = card.parentElement
@@ -755,15 +935,17 @@ function mockCardItemRect(
   }
 
   const layoutTop = options?.layoutTop ?? rect.top
+  const layoutLeft = options?.layoutLeft ?? rect.left
   const offsetParentTop = options?.offsetParentTop ?? 0
+  const offsetParentLeft = options?.offsetParentLeft ?? 0
 
   Object.defineProperty(cardList, 'getBoundingClientRect', {
     configurable: true,
     value: () => ({
-      x: 0,
+      x: offsetParentLeft,
       y: offsetParentTop,
       top: offsetParentTop,
-      left: 0,
+      left: offsetParentLeft,
       width: rect.width,
       height: 0,
       right: rect.width,
@@ -784,9 +966,19 @@ function mockCardItemRect(
     value: layoutTop - offsetParentTop,
   })
 
+  Object.defineProperty(item, 'offsetLeft', {
+    configurable: true,
+    value: layoutLeft - offsetParentLeft,
+  })
+
   Object.defineProperty(item, 'offsetHeight', {
     configurable: true,
     value: rect.height,
+  })
+
+  Object.defineProperty(item, 'offsetWidth', {
+    configurable: true,
+    value: rect.width,
   })
 
   Object.defineProperty(item, 'getBoundingClientRect', {

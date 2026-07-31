@@ -61,6 +61,57 @@
   position: relative;
 }
 
+.app-toolbar__view-toggle {
+  --toolbar-button-accent: var(--color-accent-violet);
+  position: relative;
+  display: inline-grid;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--toolbar-button-accent) 14%, rgba(11, 16, 29, 0.96));
+  color: var(--color-text-primary);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--toolbar-button-accent) 74%, rgba(255, 255, 255, 0.1)),
+    0 14px 26px rgba(6, 10, 19, 0.24);
+  cursor: pointer;
+  transition:
+    transform 0.6s cubic-bezier(0.23, 1, 0.32, 1),
+    border-radius 0.6s cubic-bezier(0.23, 1, 0.32, 1),
+    background var(--duration-fast) var(--ease-standard),
+    box-shadow 0.6s cubic-bezier(0.23, 1, 0.32, 1),
+    color 0.6s cubic-bezier(0.23, 1, 0.32, 1),
+    opacity var(--duration-fast) var(--ease-standard);
+}
+
+.app-toolbar__view-toggle:hover {
+  transform: translateY(-1px);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--toolbar-button-accent) 82%, rgba(11, 16, 29, 0.98));
+  color: rgba(10, 14, 24, 0.96);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--toolbar-button-accent) 86%, rgba(255, 255, 255, 0.12)),
+    0 18px 34px rgba(6, 10, 19, 0.28);
+}
+
+.app-toolbar__view-toggle:active {
+  transform: scale(0.95);
+}
+
+.app-toolbar__view-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.app-toolbar__view-toggle:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .app-toolbar__add,
 .app-toolbar__toggle-secrets,
 .app-toolbar__io .io-actions button {
@@ -1017,6 +1068,17 @@
   overflow: visible;
 }
 
+.card-list[data-view-mode='grid'] {
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+.card-list[data-view-mode='grid'] .card-list__item {
+  min-width: 0;
+  height: 100%;
+}
+
 .card-list[data-drag-active='true'] {
   isolation: isolate;
 }
@@ -1125,6 +1187,60 @@
     0 16px 34px rgba(2, 8, 24, 0.22);
 }
 
+.otp-card[data-layout='grid'] {
+  height: 100%;
+  min-height: 220px;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.otp-card[data-layout='grid'] .otp-card__row {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(72px, 1fr) auto;
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+.otp-card[data-layout='grid'] .otp-card__details {
+  align-content: start;
+}
+
+.otp-card[data-layout='grid'] .otp-card__meta-label {
+  display: inline-block;
+}
+
+.otp-card[data-layout='grid'] .otp-card__cell--code {
+  align-content: center;
+  justify-items: center;
+}
+
+.otp-card[data-layout='grid'] .otp-card__code {
+  font-size: clamp(1.9rem, 3vw, 2.35rem);
+}
+
+.otp-card[data-layout='grid'] .otp-card__actions {
+  justify-content: space-between;
+  gap: 6px;
+  padding-inline-start: 0;
+}
+
+.otp-card[data-layout='grid'] .otp-card__drag-handle {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+}
+
+.otp-card[data-layout='grid'] .otp-card__drag-accent {
+  display: none;
+}
+
+.otp-card[data-layout='grid'] .otp-card__action-button--icon-only {
+  width: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+}
+
 .otp-card::before {
   content: none;
 }
@@ -1179,6 +1295,7 @@
 }
 
 .card-list__drag-overlay-inner {
+  height: 100%;
   transform-origin: top left;
 }
 
@@ -1785,6 +1902,7 @@
   .app-shell > *,
   .app-toolbar__add,
   .app-toolbar__toggle-secrets,
+  .app-toolbar__view-toggle,
   .app-toolbar,
   .app-toolbar__io .io-actions button,
   .app-toolbar__button-label,
@@ -1988,6 +2106,10 @@
     width: 100%;
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .app-toolbar__view-toggle {
+    align-self: flex-end;
   }
 
   .app-toolbar__io {
