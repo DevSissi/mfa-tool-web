@@ -61,6 +61,53 @@
   position: relative;
 }
 
+.app-toolbar__github-link {
+  --toolbar-button-accent: var(--color-accent-violet);
+  display: inline-flex;
+  flex: 0 0 48px;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-inline-end: auto;
+  border: 2px solid color-mix(in srgb, var(--toolbar-button-accent) 74%, rgba(255, 255, 255, 0.1));
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--toolbar-button-accent) 14%, rgba(11, 16, 29, 0.96));
+  color: var(--color-text-primary);
+  box-shadow: 0 14px 26px rgba(6, 10, 19, 0.24);
+  transition:
+    transform 0.6s cubic-bezier(0.23, 1, 0.32, 1),
+    border-radius 0.6s cubic-bezier(0.23, 1, 0.32, 1),
+    background var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow 0.6s cubic-bezier(0.23, 1, 0.32, 1),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.app-toolbar__github-link:hover {
+  transform: translateY(-1px);
+  border-radius: 14px;
+  border-color: color-mix(in srgb, var(--toolbar-button-accent) 86%, rgba(255, 255, 255, 0.12));
+  background: color-mix(in srgb, var(--toolbar-button-accent) 82%, rgba(11, 16, 29, 0.98));
+  color: rgba(10, 14, 24, 0.96);
+  box-shadow: 0 18px 34px rgba(6, 10, 19, 0.28);
+}
+
+.app-toolbar__github-link:active {
+  transform: scale(0.95);
+}
+
+.app-toolbar__github-link:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.app-toolbar__github-icon {
+  width: 20px;
+  height: 20px;
+  filter: brightness(0) invert(1);
+}
+
 .app-toolbar__view-toggle {
   --toolbar-button-accent: var(--color-accent-violet);
   position: relative;
@@ -1903,6 +1950,7 @@
   .app-toolbar__add,
   .app-toolbar__toggle-secrets,
   .app-toolbar__view-toggle,
+  .app-toolbar__github-link,
   .app-toolbar,
   .app-toolbar__io .io-actions button,
   .app-toolbar__button-label,
@@ -2110,6 +2158,11 @@
 
   .app-toolbar__view-toggle {
     align-self: flex-end;
+  }
+
+  .app-toolbar__github-link {
+    align-self: flex-start;
+    margin-inline-end: 0;
   }
 
   .app-toolbar__io {

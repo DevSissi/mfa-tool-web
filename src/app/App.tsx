@@ -15,6 +15,8 @@ import { appCardCollectionStore, type CardCollectionStore, useCardCollection } f
 import { appTimeStore, type TimeStore, useTimeSnapshot } from './time-store'
 import './app.css'
 
+const GITHUB_PROJECT_URL = 'https://github.com/CissiBot/mfa-tool-web'
+
 interface AppProps {
   cardStore?: CardCollectionStore
   timeStore?: TimeStore
@@ -152,6 +154,20 @@ function App({
         <h1 className="sr-only">MFA 卡片面板</h1>
 
         <div className="app-toolbar">
+          <a
+            aria-label="在 GitHub 打开项目"
+            className="app-toolbar__github-link"
+            data-testid="github-project-link"
+            href={GITHUB_PROJECT_URL}
+            rel="noopener noreferrer"
+            target="_blank"
+            title="在 GitHub 打开项目"
+          >
+            <svg aria-hidden="true" className="app-toolbar__github-icon" viewBox="0 0 19 19">
+              <use href={`${import.meta.env.BASE_URL}icons.svg#github-icon`} />
+            </svg>
+          </a>
+
           <div className="app-toolbar__actions">
             <button
               aria-label={toggleViewModeLabel}

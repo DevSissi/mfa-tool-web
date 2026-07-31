@@ -52,6 +52,17 @@ describe('App', () => {
     expect(screen.getByTestId('export-button')).toBeDisabled()
   })
 
+  it('工具栏左侧提供当前项目的 GitHub 链接', () => {
+    render(<App cardStore={createMockCardStore(createSnapshot())} timeStore={createMockTimeStore()} />)
+
+    const githubLink = screen.getByTestId('github-project-link')
+
+    expect(githubLink).toHaveAccessibleName('在 GitHub 打开项目')
+    expect(githubLink).toHaveAttribute('href', 'https://github.com/CissiBot/mfa-tool-web')
+    expect(githubLink).toHaveAttribute('target', '_blank')
+    expect(githubLink).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
   it('打开操作面板后会聚焦到密钥输入框', () => {
     render(<App cardStore={createMockCardStore(createSnapshot())} timeStore={createMockTimeStore()} />)
 
