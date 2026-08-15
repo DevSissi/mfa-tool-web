@@ -2157,7 +2157,7 @@
   }
 
   .app-toolbar__view-toggle {
-    align-self: flex-end;
+    align-self: flex-start;
   }
 
   .app-toolbar__github-link {

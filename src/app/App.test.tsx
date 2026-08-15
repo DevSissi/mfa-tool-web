@@ -52,10 +52,15 @@ describe('App', () => {
     expect(screen.getByTestId('export-button')).toBeDisabled()
   })
 
-  it('工具栏左侧提供当前项目的 GitHub 链接', () => {
+  it('工具栏同行最左侧是视图切换按钮，GitHub 链接紧随其后', () => {
     render(<App cardStore={createMockCardStore(createSnapshot())} timeStore={createMockTimeStore()} />)
 
     const githubLink = screen.getByTestId('github-project-link')
+    const toggleViewButton = screen.getByTestId('toggle-card-view-button')
+    const toolbar = document.querySelector('.app-toolbar')
+
+    expect(toolbar?.firstElementChild).toBe(toggleViewButton)
+    expect(toolbar?.children[1]).toBe(githubLink)
 
     expect(githubLink).toHaveAccessibleName('在 GitHub 打开项目')
     expect(githubLink).toHaveAttribute('href', 'https://github.com/CissiBot/mfa-tool-web')

@@ -154,6 +154,22 @@ function App({
         <h1 className="sr-only">MFA 卡片面板</h1>
 
         <div className="app-toolbar">
+          <button
+            aria-label={toggleViewModeLabel}
+            className="app-toolbar__view-toggle"
+            data-testid="toggle-card-view-button"
+            data-view-mode={viewMode}
+            disabled={draggedCardId !== null}
+            title={toggleViewModeLabel}
+            type="button"
+            onClick={() => {
+              setViewMode(nextViewMode)
+              writeAppViewMode(nextViewMode, viewModeStorage)
+            }}
+          >
+            <ToggleViewModeIcon aria-hidden="true" size={18} strokeWidth={2.2} />
+          </button>
+
           <a
             aria-label="在 GitHub 打开项目"
             className="app-toolbar__github-link"
@@ -169,22 +185,6 @@ function App({
           </a>
 
           <div className="app-toolbar__actions">
-            <button
-              aria-label={toggleViewModeLabel}
-              className="app-toolbar__view-toggle"
-              data-testid="toggle-card-view-button"
-              data-view-mode={viewMode}
-              disabled={draggedCardId !== null}
-              title={toggleViewModeLabel}
-              type="button"
-              onClick={() => {
-                setViewMode(nextViewMode)
-                writeAppViewMode(nextViewMode, viewModeStorage)
-              }}
-            >
-              <ToggleViewModeIcon aria-hidden="true" size={18} strokeWidth={2.2} />
-            </button>
-
             {viewMode === 'list' ? (
               <button
                 aria-pressed={showSecrets}
