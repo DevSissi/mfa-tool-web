@@ -20,3 +20,10 @@ yarn-error.log*
 .graphify_*
 graphify-out/
 web-articles/
+
+# 本地工单工作区：草稿与过程记录，仅存本机，不随公开仓库发布
+.scratch/
+
+# code-review-graph 图库与 AI 协作文档：仅存本机
+.code-review-graph/
+docs/agents/
