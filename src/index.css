@@ -1,5 +1,7 @@
 html {
   color-scheme: dark;
+  /* 始终预留滚动条槽位：列表 / 网格切换改变页面高度时，滚动条出现或消失不再让居中内容左右跳动。 */
+  scrollbar-gutter: stable;
 }
 
 * {
