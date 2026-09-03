@@ -877,6 +877,25 @@ describe('App', () => {
     expect(screen.queryByTestId('workspace-overlay')).not.toBeInTheDocument()
   })
 
+  it('编辑面板沿用卡片颜色、说明当前卡片，并提供取消按钮', () => {
+    const card = createTestCard('card-github', 'GitHub', 'blue')
+
+    render(<App cardStore={createMockCardStore(createSnapshot([card]))} timeStore={createMockTimeStore()} />)
+
+    fireEvent.click(screen.getByTestId('edit-note-button'))
+
+    const dialog = screen.getByRole('dialog')
+
+    expect(dialog).toHaveAttribute('data-color', 'blue')
+    expect(dialog).toHaveAccessibleName('编辑卡片')
+    expect(dialog).toHaveAccessibleDescription(/GitHub/)
+    expect(screen.getByRole('button', { name: '关闭工作区' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('cancel-composer-button'))
+
+    expect(screen.queryByTestId('workspace-overlay')).not.toBeInTheDocument()
+  })
+
   it('网格中独占一行的占位卡在原位移动时不会误改顺序', async () => {
     const cardStorage = createMemoryStorage()
     const repository = createCardRepository({ storage: cardStorage })

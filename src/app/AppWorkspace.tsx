@@ -2,12 +2,13 @@ import {
   useEffect,
   useRef,
   type ComponentProps,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { Plus } from 'lucide-react'
+import { PenLine, Plus, X } from 'lucide-react'
 
-import { CardComposer } from '../features/cards'
+import { CardComposer, getCardNoteLabel } from '../features/cards'
 import type { CardRecord } from '../lib/storage'
 import type { CardRepository } from '../lib/storage/repository'
 import type { WorkspaceState } from './app-workspace-contract'
@@ -35,6 +36,7 @@ export function AppWorkspace({
   // 在面板里拖选文字、把指针移出面板再松开时，浏览器会把 click 派发到二者的共同祖先（遮罩）。
   // 只有按下与松开都落在遮罩上才视为“点击外部”，否则会误关正在编辑的面板。
   const backdropPressedRef = useRef(false)
+  const editingCard = workspaceState.mode === 'edit' ? workspaceState.card : null
 
   useEffect(() => {
     const focusTarget = workspaceState.focusField === 'note' ? noteInputRef.current : secretInputRef.current
@@ -60,7 +62,7 @@ export function AppWorkspace({
     }
   }
 
-  const handlePanelKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+  const handlePanelKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault()
       onClose()
@@ -105,39 +107,51 @@ export function AppWorkspace({
       onPointerDown={handleBackdropPointerDown}
     >
       <section
+        aria-describedby="workspace-description"
         aria-labelledby="workspace-title"
         aria-modal="true"
-        className="workspace-panel shell-panel"
-        role="dialog"
+        className="workspace-panel"
+        data-color={editingCard?.color}
+        data-mode={workspaceState.mode}
         ref={workspacePanelRef}
+        role="dialog"
         onKeyDown={handlePanelKeyDown}
       >
-        <div className="workspace-panel__header">
-          <div>
-            <h2 id="workspace-title">{workspaceState.mode === 'edit' ? '编辑卡片' : '添加卡片'}</h2>
+        <header className="workspace-panel__header">
+          <span className="workspace-panel__badge" aria-hidden="true">
+            {editingCard ? <PenLine size={18} strokeWidth={2.2} /> : <Plus size={18} strokeWidth={2.4} />}
+          </span>
+
+          <div className="workspace-panel__heading">
+            <h2 id="workspace-title">{editingCard ? '编辑卡片' : '添加卡片'}</h2>
+            <p className="workspace-panel__subtitle" id="workspace-description">
+              {editingCard
+                ? `正在修改「${getCardNoteLabel(editingCard.note)}」，保存后立即生效。`
+                : '密钥只会保存在当前浏览器的本地存储中。'}
+            </p>
           </div>
 
           <button
+            aria-label="关闭工作区"
             className="workspace-panel__close"
             data-testid="close-composer-button"
+            title="关闭（Esc）"
             type="button"
             onClick={onClose}
           >
-            <span className="workspace-panel__close-glyph" aria-hidden="true">
-              <Plus size={18} strokeWidth={2} />
-            </span>
-            <span className="sr-only">关闭工作区</span>
+            <X aria-hidden="true" size={16} strokeWidth={2.4} />
           </button>
-        </div>
+        </header>
 
         <CardComposer
           key={getWorkspaceComposerKey(workspaceState)}
-          card={workspaceState.mode === 'edit' ? workspaceState.card : undefined}
+          card={editingCard ?? undefined}
           compact
           mode={workspaceState.mode}
           noteInputRef={noteInputRef as InputRef}
           repository={repository}
           secretInputRef={secretInputRef as InputRef}
+          onCancel={onClose}
           onSaved={onSaved}
         />
       </section>
