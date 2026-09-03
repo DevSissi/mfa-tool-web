@@ -859,6 +859,24 @@ describe('App', () => {
     expect(readCardOrder()).toEqual(['Bravo', 'Charlie', 'Delta', 'Alpha'])
   })
 
+  it('在面板内按下后于遮罩上松开不会关闭工作区，只有直接点击遮罩才会关闭', () => {
+    render(<App cardStore={createMockCardStore(createSnapshot())} timeStore={createMockTimeStore()} />)
+
+    fireEvent.click(screen.getByTestId('open-composer-button'))
+
+    const overlay = screen.getByTestId('workspace-overlay')
+
+    fireEvent.pointerDown(screen.getByTestId('secret-input'))
+    fireEvent.click(overlay)
+
+    expect(screen.getByTestId('workspace-overlay')).toBeInTheDocument()
+
+    fireEvent.pointerDown(overlay)
+    fireEvent.click(overlay)
+
+    expect(screen.queryByTestId('workspace-overlay')).not.toBeInTheDocument()
+  })
+
   it('网格中独占一行的占位卡在原位移动时不会误改顺序', async () => {
     const cardStorage = createMemoryStorage()
     const repository = createCardRepository({ storage: cardStorage })

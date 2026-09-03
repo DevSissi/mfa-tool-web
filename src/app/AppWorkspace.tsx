@@ -1,4 +1,10 @@
-import { useEffect, useRef, type ComponentProps } from 'react'
+import {
+  useEffect,
+  useRef,
+  type ComponentProps,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { Plus } from 'lucide-react'
 
 import { CardComposer } from '../features/cards'
@@ -26,6 +32,9 @@ export function AppWorkspace({
   const workspacePanelRef = useRef<HTMLElement | null>(null)
   const secretInputRef = useRef<HTMLInputElement | null>(null)
   const noteInputRef = useRef<HTMLInputElement | null>(null)
+  // 在面板里拖选文字、把指针移出面板再松开时，浏览器会把 click 派发到二者的共同祖先（遮罩）。
+  // 只有按下与松开都落在遮罩上才视为“点击外部”，否则会误关正在编辑的面板。
+  const backdropPressedRef = useRef(false)
 
   useEffect(() => {
     const focusTarget = workspaceState.focusField === 'note' ? noteInputRef.current : secretInputRef.current
@@ -36,6 +45,20 @@ export function AppWorkspace({
       returnFocusTarget?.focus()
     }
   }, [returnFocusTarget, workspaceState.focusField])
+
+  const handleBackdropPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    backdropPressedRef.current = event.target === event.currentTarget
+  }
+
+  const handleBackdropClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const pressedOnBackdrop = backdropPressedRef.current
+
+    backdropPressedRef.current = false
+
+    if (pressedOnBackdrop && event.target === event.currentTarget) {
+      onClose()
+    }
+  }
 
   const handlePanelKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     if (event.key === 'Escape') {
@@ -78,11 +101,8 @@ export function AppWorkspace({
     <div
       className="workspace-overlay"
       data-testid="workspace-overlay"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose()
-        }
-      }}
+      onClick={handleBackdropClick}
+      onPointerDown={handleBackdropPointerDown}
     >
       <section
         aria-labelledby="workspace-title"
