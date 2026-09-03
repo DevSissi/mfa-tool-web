@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Eye, EyeOff, FileDown, FileUp, LayoutGrid, List, Plus } from 'lucide-react'
+import { Eye, EyeOff, FileDown, FileUp, Plus } from 'lucide-react'
 
 import { appCardRepository } from '../features/cards'
 import type { CardRecord, StorageLike } from '../lib/storage'
@@ -8,11 +8,13 @@ import type { CardRepository } from '../lib/storage/repository'
 import { getTotpTimeWindow } from '../lib/totp'
 import { AppCardListSection } from './AppCardListSection'
 import { AppWorkspace } from './AppWorkspace'
+import { ViewModeGlyph } from './ViewModeGlyph'
 import { moveCardToIndex, sortCardsByIds } from './app-card-order'
 import { readAppViewMode, writeAppViewMode } from './app-view-mode'
 import type { WorkspaceFocusField, WorkspaceState } from './app-workspace-contract'
 import { appCardCollectionStore, type CardCollectionStore, useCardCollection } from './card-store'
 import { appTimeStore, type TimeStore, useTimeSnapshot } from './time-store'
+import { runLayoutTransition } from './view-transition'
 import './app.css'
 
 const GITHUB_PROJECT_URL = 'https://github.com/CissiBot/mfa-tool-web'
@@ -48,7 +50,6 @@ function App({
   const ToggleSecretsIcon = showSecrets ? EyeOff : Eye
   const nextViewMode = viewMode === 'list' ? 'grid' : 'list'
   const toggleViewModeLabel = nextViewMode === 'grid' ? '切换到网格视图' : '切换到列表视图'
-  const ToggleViewModeIcon = nextViewMode === 'grid' ? LayoutGrid : List
 
   const closeWorkspace = useCallback(() => {
     setWorkspaceState(null)
@@ -163,11 +164,13 @@ function App({
             title={toggleViewModeLabel}
             type="button"
             onClick={() => {
-              setViewMode(nextViewMode)
               writeAppViewMode(nextViewMode, viewModeStorage)
+              runLayoutTransition(() => {
+                setViewMode(nextViewMode)
+              })
             }}
           >
-            <ToggleViewModeIcon aria-hidden="true" size={18} strokeWidth={2.2} />
+            <ViewModeGlyph target={nextViewMode} />
           </button>
 
           <a

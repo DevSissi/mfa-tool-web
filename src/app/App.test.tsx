@@ -896,6 +896,36 @@ describe('App', () => {
     expect(screen.queryByTestId('workspace-overlay')).not.toBeInTheDocument()
   })
 
+  it('切换视图时通过 View Transitions API 提交布局变化，图标随目标视图变形', () => {
+    const startViewTransition = vi.fn((callback: () => void) => {
+      callback()
+      return {} as ViewTransition
+    })
+
+    Object.defineProperty(document, 'startViewTransition', { configurable: true, value: startViewTransition })
+
+    try {
+      const card = createTestCard('card-github', 'GitHub', 'blue')
+
+      render(<App cardStore={createMockCardStore(createSnapshot([card]))} timeStore={createMockTimeStore()} />)
+
+      const toggleViewButton = screen.getByTestId('toggle-card-view-button')
+      const glyph = toggleViewButton.querySelector('.view-mode-glyph')
+      const cardItem = screen.getByTestId('card-card-github').parentElement as HTMLElement
+
+      expect(glyph).toHaveAttribute('data-target', 'grid')
+      expect(cardItem.style.viewTransitionName).toBe('card-card-github')
+
+      fireEvent.click(toggleViewButton)
+
+      expect(startViewTransition).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('card-list')).toHaveAttribute('data-view-mode', 'grid')
+      expect(glyph).toHaveAttribute('data-target', 'list')
+    } finally {
+      delete (document as { startViewTransition?: unknown }).startViewTransition
+    }
+  })
+
   it('网格中独占一行的占位卡在原位移动时不会误改顺序', async () => {
     const cardStorage = createMemoryStorage()
     const repository = createCardRepository({ storage: cardStorage })

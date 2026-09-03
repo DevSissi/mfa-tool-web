@@ -110,6 +110,7 @@
 
 .app-toolbar__view-toggle {
   --toolbar-button-accent: var(--color-accent-violet);
+  view-transition-name: toolbar-view-toggle;
   position: relative;
   display: inline-grid;
   flex: 0 0 48px;
@@ -157,6 +158,80 @@
   opacity: 0.48;
   cursor: not-allowed;
   transform: none;
+}
+
+/* 视图切换图标：四个矩形在网格态排成 2×2 方块，列表态拉成三道横条（顶部两块合并为一道），
+   几何属性走 CSS 过渡，因此两种状态之间是连续变形而不是替换图标。 */
+.view-mode-glyph {
+  display: block;
+  overflow: visible;
+}
+
+.view-mode-glyph__tile {
+  transition:
+    x 0.5s cubic-bezier(0.23, 1, 0.32, 1),
+    y 0.5s cubic-bezier(0.23, 1, 0.32, 1),
+    width 0.5s cubic-bezier(0.23, 1, 0.32, 1),
+    height 0.5s cubic-bezier(0.23, 1, 0.32, 1),
+    rx 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.view-mode-glyph__tile:nth-child(2) {
+  transition-delay: 40ms;
+}
+
+.view-mode-glyph__tile:nth-child(3) {
+  transition-delay: 80ms;
+}
+
+.view-mode-glyph__tile:nth-child(4) {
+  transition-delay: 120ms;
+}
+
+.view-mode-glyph[data-target='grid'] .view-mode-glyph__tile {
+  width: 7px;
+  height: 7px;
+  rx: 1.8px;
+}
+
+.view-mode-glyph[data-target='grid'] .view-mode-glyph__tile:nth-child(1) {
+  x: 3px;
+  y: 3px;
+}
+
+.view-mode-glyph[data-target='grid'] .view-mode-glyph__tile:nth-child(2) {
+  x: 14px;
+  y: 3px;
+}
+
+.view-mode-glyph[data-target='grid'] .view-mode-glyph__tile:nth-child(3) {
+  x: 3px;
+  y: 14px;
+}
+
+.view-mode-glyph[data-target='grid'] .view-mode-glyph__tile:nth-child(4) {
+  x: 14px;
+  y: 14px;
+}
+
+.view-mode-glyph[data-target='list'] .view-mode-glyph__tile {
+  x: 3px;
+  width: 18px;
+  height: 3px;
+  rx: 1.5px;
+}
+
+.view-mode-glyph[data-target='list'] .view-mode-glyph__tile:nth-child(1),
+.view-mode-glyph[data-target='list'] .view-mode-glyph__tile:nth-child(2) {
+  y: 4.5px;
+}
+
+.view-mode-glyph[data-target='list'] .view-mode-glyph__tile:nth-child(3) {
+  y: 10.5px;
+}
+
+.view-mode-glyph[data-target='list'] .view-mode-glyph__tile:nth-child(4) {
+  y: 16.5px;
 }
 
 .app-toolbar__add,
@@ -1083,6 +1158,62 @@
   position: relative;
 }
 
+/* 列表 / 网格切换：每张卡片按 view-transition-name 独立变形。快照按原尺寸锚定在左上角并裁切，
+   使整行“收拢”成卡片而不是被拉伸；image-pair 外扩 3px 是为了让卡片的 2px 描边在过渡中不被裁掉。 */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-standard);
+}
+
+::view-transition-image-pair(*) {
+  inset: -3px;
+  overflow: clip;
+  border-radius: calc(var(--radius-md) + 3px);
+}
+
+::view-transition-old(*),
+::view-transition-new(*) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: 3px 3px;
+}
+
+::view-transition-old(*) {
+  animation-duration: 200ms;
+}
+
+::view-transition-new(*) {
+  animation-duration: 360ms;
+}
+
+::view-transition-image-pair(root) {
+  inset: 0;
+  overflow: visible;
+  border-radius: 0;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  object-position: 0 0;
+  animation-duration: 240ms;
+}
+
+/* 切换按钮的图标由 CSS 过渡自行变形，直接显示新状态，避免与旧快照交叉淡化出现双影。 */
+::view-transition-old(toolbar-view-toggle) {
+  animation: none;
+  opacity: 0;
+}
+
+::view-transition-new(toolbar-view-toggle) {
+  animation: none;
+  opacity: 1;
+}
+
 .card-list__table-head,
 .card-list > .status-card,
 .card-list > .empty-state {
@@ -1922,6 +2053,7 @@
   .app-toolbar__button-icon,
   .app-toolbar__button-circle,
   .otp-card,
+  .view-mode-glyph__tile,
   .workspace-overlay,
   .workspace-panel,
   .workspace-panel__badge,
@@ -2017,6 +2149,12 @@
   .confirm-dialog__actions button:hover span::after {
     right: -14px;
     opacity: 0;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
   }
 }
 

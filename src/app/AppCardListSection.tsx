@@ -16,6 +16,7 @@ import type { CardRepository } from '../lib/storage/repository'
 import type { TotpTimeWindow } from '../lib/totp'
 import type { AppViewMode } from './app-view-mode'
 import type { WorkspaceFocusField } from './app-workspace-contract'
+import { prefersReducedMotion, supportsViewTransitions, toViewTransitionName } from './view-transition'
 
 interface AppCardListSectionProps {
   hydrated: boolean
@@ -57,6 +58,33 @@ interface GridLayoutItem {
   top: number
   width: number
   height: number
+}
+
+const VIEW_MODE_FALLBACK_STAGGER_MS = 22
+const VIEW_MODE_FALLBACK_MAX_STAGGER_STEPS = 12
+
+/** 浏览器不支持 View Transitions API 时的退化效果：新布局下的卡片按顺序错落淡入。 */
+function playViewModeFallbackAnimation(orderedCards: CardRecord[], itemRefs: Map<string, HTMLDivElement>): void {
+  orderedCards.forEach((card, index) => {
+    const item = itemRefs.get(card.id)
+
+    if (!item || typeof item.animate !== 'function') {
+      return
+    }
+
+    item.animate(
+      [
+        { opacity: 0, transform: 'translateY(10px) scale(0.98)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      {
+        duration: 260,
+        delay: Math.min(index, VIEW_MODE_FALLBACK_MAX_STAGGER_STEPS) * VIEW_MODE_FALLBACK_STAGGER_MS,
+        easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        fill: 'backwards',
+      },
+    )
+  })
 }
 
 function hashCardId(cardId: string): number {
@@ -425,6 +453,10 @@ export function AppCardListSection({
     if (previousViewModeRef.current !== viewMode) {
       previousPositionByIdRef.current = new Map()
       previousViewModeRef.current = viewMode
+
+      if (!supportsViewTransitions() && !prefersReducedMotion()) {
+        playViewModeFallbackAnimation(orderedCards, itemRefs.current)
+      }
     }
 
     const nextPositionById = new Map<string, LayoutPosition>()
@@ -762,6 +794,7 @@ export function AppCardListSection({
                   }}
                   className="card-list__item"
                   data-drag-placeholder={isPlaceholder ? 'true' : 'false'}
+                  style={{ viewTransitionName: toViewTransitionName('card', card.id) }}
                 >
                   {isPlaceholder ? (
                     <div aria-hidden="true" className="card-list__placeholder" style={placeholderStyle} />
