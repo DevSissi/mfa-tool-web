@@ -283,6 +283,7 @@
 
 .app-toolbar__button-label {
   transform: translateX(0);
+  white-space: nowrap;
 }
 
 .app-toolbar__button-icon {
@@ -2251,29 +2252,57 @@
 }
 
 @media (max-width: 760px) {
-  .app-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .app-shell {
     width: min(100% - var(--space-6), 720px);
     padding: var(--space-7) 0 var(--space-8);
   }
 
-  .shell-hero,
-  .composer-panel,
-  .io-panel,
-  .pulse-panel,
-  .card-section,
-  .workspace-panel {
-    padding: var(--space-6);
+  /* 窄屏工具栏：两个圆形按钮与密钥开关同排，导入 / 导出各占半行，添加卡片独占一行。
+     内层容器改为 display: contents，让按钮直接参与工具栏的换行排布。 */
+  .app-toolbar {
+    flex-wrap: wrap;
+    gap: var(--space-3);
   }
 
-  .pulse-panel__meter,
-  .io-feedback__metrics,
-  .io-actions--compact {
-    grid-template-columns: 1fr;
+  .app-toolbar__actions {
+    display: contents;
+  }
+
+  .app-toolbar__toggle-secrets {
+    flex: 0 1 auto;
+  }
+
+  .app-toolbar__io {
+    flex: 1 1 100%;
+  }
+
+  .app-toolbar__io .io-actions--toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .app-toolbar__add {
+    flex: 1 1 100%;
+  }
+
+  .app-toolbar__add,
+  .app-toolbar__toggle-secrets {
+    --toolbar-button-padding-inline-start: 44px;
+    --toolbar-button-padding-inline-end: 16px;
+    min-width: 0;
+  }
+
+  .app-toolbar__io .io-actions button {
+    min-width: 0;
+    padding: 0 16px 0 44px;
+  }
+
+  .io-feedback--floating {
+    position: static;
+    width: 100%;
+    margin-top: var(--space-3);
+    max-height: none;
   }
 
   .card-list__table-head {
@@ -2287,33 +2316,72 @@
       0 8px 18px rgba(15, 23, 42, 0.06);
   }
 
-  .otp-card__meta-label {
-    display: inline-block;
+  /* 列表卡片在窄屏上收成两段：备注与密钥在左、验证码在右，操作按钮只留图标铺满下一行。 */
+  .otp-card[data-layout='list'] .otp-card__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'details code'
+      'actions actions';
+    gap: var(--space-3) var(--space-4);
   }
 
-  .otp-card__row {
-    grid-template-columns: 1fr;
-    gap: var(--space-2);
+  .otp-card[data-layout='list'] .otp-card__details {
+    grid-area: details;
+    gap: var(--space-1);
   }
 
-  .otp-card__details {
-    gap: var(--space-2);
+  .otp-card[data-layout='list'] .otp-card__cell--code {
+    grid-area: code;
+    justify-items: end;
   }
 
-  .otp-card__cell--code {
-    justify-items: start;
+  .otp-card[data-layout='list'] .otp-card__code {
+    margin-top: 0;
+    font-size: 1.5rem;
   }
 
-  .otp-card__actions {
-    justify-content: start;
+  .otp-card[data-layout='list'] .otp-card__actions {
+    grid-area: actions;
+    justify-content: space-between;
+    padding-inline-start: 0;
   }
 
-  .app-toolbar__actions,
-  .app-toolbar__io .io-actions--toolbar,
-  .confirm-dialog__actions {
-    width: 100%;
-    flex-direction: column;
-    align-items: stretch;
+  .otp-card[data-layout='list'] .otp-card__drag-handle {
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+  }
+
+  .otp-card[data-layout='list'] .otp-card__drag-accent,
+  .otp-card[data-layout='list'] .otp-card__action-label {
+    display: none;
+  }
+
+  .otp-card[data-layout='list'] .otp-card__action-button {
+    width: 42px;
+    min-width: 42px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .otp-card[data-layout='list'] .otp-card__action-icon {
+    right: auto;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .otp-card[data-layout='list'] .otp-card__action-button:hover .otp-card__action-icon {
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+
+  .workspace-overlay {
+    align-items: start;
+    padding: var(--space-8) var(--space-4) var(--space-6);
+    overflow-y: auto;
+  }
+
+  .workspace-panel {
+    padding: var(--space-6) var(--space-5);
   }
 
   .workspace-panel__header {
@@ -2329,23 +2397,23 @@
     align-items: stretch;
   }
 
-  .app-toolbar__view-toggle {
-    align-self: flex-start;
-  }
-
-  .app-toolbar__github-link {
-    align-self: flex-start;
-    margin-inline-end: 0;
-  }
-
-  .app-toolbar__io {
+  .confirm-dialog__actions {
     width: 100%;
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .io-feedback--floating {
-    position: static;
-    width: 100%;
-    margin-top: var(--space-3);
-    max-height: none;
+  .shell-hero,
+  .composer-panel,
+  .io-panel,
+  .pulse-panel,
+  .card-section {
+    padding: var(--space-6);
+  }
+
+  .pulse-panel__meter,
+  .io-feedback__metrics,
+  .io-actions--compact {
+    grid-template-columns: 1fr;
   }
 }
