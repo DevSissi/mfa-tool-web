@@ -1189,8 +1189,9 @@
   position: relative;
 }
 
-/* 列表 / 网格切换：每张卡片按 view-transition-name 独立变形。快照按原尺寸锚定在左上角并裁切，
-   使整行“收拢”成卡片而不是被拉伸；image-pair 外扩 3px 是为了让卡片的 2px 描边在过渡中不被裁掉。 */
+/* 列表 / 网格切换：每张卡片按 view-transition-name 独立参与过渡。行与卡片的形状差异太大，
+   若按盒子尺寸缩放或裁切快照，中间帧会出现被截断的内容；这里让新旧快照都保持原始尺寸、
+   锚定在左上角且不裁切，只由 group 负责位置移动：旧行快速淡出，新卡片滑到位并淡入。 */
 ::view-transition {
   pointer-events: none;
 }
@@ -1200,37 +1201,24 @@
   animation-timing-function: var(--ease-standard);
 }
 
-::view-transition-image-pair(*) {
-  inset: -3px;
-  overflow: clip;
-  border-radius: calc(var(--radius-md) + 3px);
-}
-
 ::view-transition-old(*),
 ::view-transition-new(*) {
   width: 100%;
   height: 100%;
   object-fit: none;
-  object-position: 3px 3px;
+  object-position: top left;
 }
 
 ::view-transition-old(*) {
-  animation-duration: 200ms;
+  animation-duration: 160ms;
 }
 
 ::view-transition-new(*) {
   animation-duration: 360ms;
 }
 
-::view-transition-image-pair(root) {
-  inset: 0;
-  overflow: visible;
-  border-radius: 0;
-}
-
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  object-position: 0 0;
   animation-duration: 240ms;
 }
 
