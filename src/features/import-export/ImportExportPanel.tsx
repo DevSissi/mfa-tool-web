@@ -230,9 +230,13 @@ export function ImportExportPanel({
         ) : null}
       </div>
 
+      {/*
+        刻意不设 accept：安卓的文件选择器只按 MIME 过滤（扩展名会被 Chrome 先转成 MIME，转不出来就丢弃），
+        而多数 ROM 把 .json 标注成 application/octet-stream，一旦声明 application/json 反而选不中文件。
+        文件类型由 handleFileChange 里的 importCardsFromJson 解析内容时校验，不依赖 accept。
+      */}
       <input
         ref={fileInputRef}
-        accept="application/json,.json"
         className="io-file-input"
         data-testid="import-file-input"
         type="file"
