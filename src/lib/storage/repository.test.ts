@@ -38,6 +38,22 @@ describe('createCardRepository', () => {
     expect(storage.getItem(STORAGE_KEY)).toBeNull()
   })
 
+  it('旧版已存的同 ID 卡片在多次读取时保持独立，删除其中一张只影响该卡片', () => {
+    const first = createCard('card-1', 'JBSW Y3DP EH PK3PXP', 'JBSWY3DPEHPK3PXP', '第一张', 'blue')
+    const second = createCard('card-1', 'GEZD GNBV GY3T QOJQ', 'GEZDGNBVGY3TQOJQ', '第二张', 'green')
+    const document = JSON.stringify({ version: 1, cards: [first, second] })
+    const storage = createMemoryStorage({ [STORAGE_KEY]: document })
+    const repository = createCardRepository({ storage })
+
+    const loaded = repository.load()
+    assert(loaded.ok)
+    expect(storage.getItem(STORAGE_KEY)).toBe(document)
+    const secondId = loaded.value[1].id
+    expect(secondId).not.toBe(first.id)
+    expect(repository.remove(secondId)).toEqual({ ok: true, value: [first] })
+    expect(createCardRepository({ storage }).load()).toEqual({ ok: true, value: [first] })
+  })
+
   it('导出时保留 rawSecret 且附带 schema v1 元数据', () => {
     const storage = createMemoryStorage()
     const repository = createCardRepository({ storage, now: () => '2026-04-12T12:00:00.000Z' })

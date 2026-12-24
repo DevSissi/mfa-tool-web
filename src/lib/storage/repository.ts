@@ -79,7 +79,7 @@ export function createCardRepository(options: CreateCardRepositoryOptions = {}):
 
       return {
         ok: true,
-        value: decodedResult.value.cards,
+        value: ensureUniqueCardIds(decodedResult.value.cards),
       }
     },
 
@@ -187,7 +187,8 @@ export function createCardRepository(options: CreateCardRepositoryOptions = {}):
         importedCount += 1
       }
 
-      const writeResult = persistCards(options.storage, storageKey, nextCards)
+      const mergedCards = ensureUniqueCardIds(nextCards)
+      const writeResult = persistCards(options.storage, storageKey, mergedCards)
 
       if (!writeResult.ok) {
         return writeResult
@@ -196,7 +197,7 @@ export function createCardRepository(options: CreateCardRepositoryOptions = {}):
       return {
         ok: true,
         value: {
-          cards: nextCards,
+          cards: mergedCards,
           importedCount,
           skippedDuplicates: duplicateSecrets.length,
           duplicateSecrets,
@@ -258,6 +259,30 @@ export function createCardRepository(options: CreateCardRepositoryOptions = {}):
       }
     },
   }
+}
+
+function ensureUniqueCardIds(cards: CardRecord[]): CardRecord[] {
+  const reservedIds = new Set(cards.map((card) => card.id))
+  if (reservedIds.size === cards.length) {
+    return cards
+  }
+
+  // 旧数据在下一次写入前可能被多次读取，每次都要给同一张卡片分配相同的 ID。
+  const nextSuffixById = new Map<string, number>()
+  return cards.map((card) => {
+    let suffix = nextSuffixById.get(card.id)
+    if (suffix === undefined) {
+      nextSuffixById.set(card.id, 2)
+      return card
+    }
+
+    while (reservedIds.has(`${card.id}-${suffix}`)) {
+      suffix += 1
+    }
+
+    nextSuffixById.set(card.id, suffix + 1)
+    return { ...card, id: `${card.id}-${suffix}` }
+  })
 }
 
 function upsertCard(cards: CardRecord[], card: CardRecord): CardRecord[] {
